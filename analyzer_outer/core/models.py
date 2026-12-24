@@ -32,7 +32,7 @@ class Repository(models.Model):# Ye model batata hai ki user ne kaunsa GitHub re
     
     
 class PullRequest(models.Model): # Ye model GitHub se aaye pull request ka metadata store karta hai
-    class statusChoices(models.TextChoices):
+    class Status(models.TextChoices):
         OPEN = "open", "Open"
         CLOSED = "closed", "Closed"
         MERGED = "merged", "Merged"
@@ -47,7 +47,8 @@ class PullRequest(models.Model): # Ye model GitHub se aaye pull request ka metad
     closed_at = models.DateTimeField(null=True, blank=True)
     is_merged = models.BooleanField(default=False)
     is_closed = models.BooleanField(default=False)
-    
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.OPEN)
+
     class Meta:
         unique_together = ("repository", "number")
         ordering = ["-created_at"]

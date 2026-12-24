@@ -10,7 +10,7 @@ class RepositoryListView(generics.ListAPIView):#This class is made to to collect
     # it ensures that only authenticated users can access this view. If a user is not logged in, they will receive a 403 Forbidden response.
     
     def get_queryset(self):# A queryset is the collection of database records returned by a Django ORM query(ye ek python extention hai jo database me data delete, update,retrive, and create karta hai), 
-        return Repository.objects.filter(user=self.request.user)# this line will find those useres those who are logged in and will return the repositories that belong to the logged-in user.
+        return Repository.objects.filter(owner=self.request.user)# this line will find those useres those who are logged in and will return the repositories that belong to the logged-in user.
     
     def create(self, serializer):# this method is called when a POST request is made to create a new repository. It takes the serializer as an argument, which contains the validated data from the request,isme self refers to the current instance of RepositoryListView, serializer
         serializer.save(owner = self.request.user)
@@ -31,3 +31,6 @@ class AnalysisListview(generics.ListAPIView):
     
     def get_queryset(self):
         return Analysis.objects.filter(pull_request__repository__owner = self.request.user)
+    
+    
+    

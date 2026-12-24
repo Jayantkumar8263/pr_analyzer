@@ -5,13 +5,13 @@ from .models import Repository, PullRequest, codeChunk, Analysis
 @admin.register(Repository)
 class RepositoryAdmin(admin.ModelAdmin):
     list_display = ("full_name", "owner", "index_status", "indexed_at")
-    list_filter = ("index_status")
-    search_fields = ("full_name")
+    list_filter = ("index_status",)
+    search_fields = ("full_name",)
     
 @admin.register(PullRequest)
 class PullrequestAdmin(admin.ModelAdmin):
     list_display = ("repository", "number", "title", "author", "status", "created_at")
-    list_filter = ("status")
+    list_filter = ("status",)
     search_fields = ("title", "author")
     
 @admin.register(codeChunk)
@@ -21,5 +21,5 @@ class codeChunkAdmin(admin.ModelAdmin):
     
 @ admin.register(Analysis)
 class AnalysisAdmin(admin.ModelAdmin):
-    list_display = ("repository", "status","risk_score", "created_at")
-    list_filter = ("status")
+    list_display = ("pull_request", "status", "risk_score", "created_at")
+    list_filter = ("status",)
