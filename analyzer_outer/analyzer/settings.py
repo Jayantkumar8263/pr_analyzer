@@ -96,3 +96,6 @@ GITHUB_PRIVATE_KEY_PATH = BASE_DIR / os.getenv(
     "GITHUB_PRIVATE_KEY_PATH", "secrets/pr-risk-radar-jayant.2026-12-22.private-key.pem"
 )
 GITHUB_WEBHOOK_SECRET = os.getenv("GITHUB_WEBHOOK_SECRET", "")
+
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "")
