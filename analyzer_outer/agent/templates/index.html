@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PR Risk Radar</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, sans-serif; max-width: 820px; margin: 0 auto;
+         padding: 24px; background: #f6f7f9; color: #1a1a1a; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .sub { color: #666; font-size: 14px; margin-bottom: 20px; }
+  .card { background: #fff; border: 1px solid #e3e6ea; border-radius: 10px;
+          padding: 16px; margin-bottom: 16px; }
+  h2 { font-size: 15px; margin: 0 0 12px; color: #333; }
+  input, textarea, button { font: inherit; }
+  input[type=text], textarea { width: 100%; padding: 9px 11px; border: 1px solid #cfd4da;
+          border-radius: 7px; margin-bottom: 8px; }
+  textarea { min-height: 60px; resize: vertical; }
+  button { background: #2f6fed; color: #fff; border: 0; padding: 9px 16px;
+           border-radius: 7px; cursor: pointer; }
+  button:disabled { background: #9db4dc; cursor: default; }
+  button.ghost { background: #eef1f6; color: #2f6fed; }
+  .muted { color: #667; font-size: 13px; }
+  .answer { white-space: pre-wrap; line-height: 1.55; font-size: 14px; }
+  .src { display: inline-block; background: #eef3ff; color: #2f6fed; padding: 2px 7px;
+         border-radius: 5px; font-size: 12px; margin: 3px 4px 0 0;
+         font-family: ui-monospace, monospace; }
+  .pr { border-top: 1px solid #eee; padding: 10px 0; }
+  .pr:first-child { border-top: 0; }
+  .pr-title { font-weight: 600; font-size: 14px; }
+  .summary { white-space: pre-wrap; font-size: 13px; background: #f8f9fb;
+             border-radius: 7px; padding: 10px; margin-top: 8px; }
+  .row { display: flex; gap: 8px; align-items: center; }
+</style>
+</head>
+<body>
+  <h1>PR Risk Radar</h1>
+  <div class="sub">Ask questions about a public GitHub repo, and summarize its open PRs.</div>
+
+  <div class="card">
+    <h2>1. Load a repository</h2>
+    <input id="repoUrl" type="text" placeholder="https://github.com/pallets/flask">
+    <button id="ingestBtn" onclick="ingest()">Load repo</button>
+    <div id="ingestStatus" class="muted" style="margin-top:8px"></div>
+  </div>
+
+  <div class="card">
+    <h2>2. Ask about the code</h2>
+    <textarea id="question" placeholder="How does url_for work?"></textarea>
+    <button id="askBtn" onclick="ask()">Ask</button>
+    <div id="answerBox" style="margin-top:12px"></div>
+  </div>
+
+  <div class="card">
+    <h2>3. Open pull requests</h2>
+    <button class="ghost" onclick="syncPRs()">Sync open PRs</button>
+    <div id="prList" style="margin-top:12px"></div>
+  </div>
+
+<script>
+let repoId = null;
+
+async function api(path, method, body) {
+  const res = await fetch(path, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  return res.json();
+}
+
+async function ingest() {
+  const url = document.getElementById("repoUrl").value.trim();
+  const status = document.getElementById("ingestStatus");
+  const btn = document.getElementById("ingestBtn");
+  if (!url) return;
+  btn.disabled = true;
+  status.textContent = "Downloading and embedding... this can take a minute.";
+  const data = await api("/api/agent/repos/", "POST", { url });
+  btn.disabled = false;
+  if (data.status === "ready") {
+    repoId = data.id;
+    status.textContent = `Ready: ${data.files} files, ${data.chunks} chunks.`;
+  } else {
+    status.textContent = "Failed: " + (data.error || "unknown error");
+  }
+}
+
+async function ask() {
+  if (!repoId) { alert("Load a repo first."); return; }
+  const question = document.getElementById("question").value.trim();
+  const box = document.getElementById("answerBox");
+  const btn = document.getElementById("askBtn");
+  if (!question) return;
+  btn.disabled = true;
+  box.innerHTML = '<div class="muted">Thinking...</div>';
+  const data = await api(`/api/agent/repos/${repoId}/ask/`, "POST", { question });
+  btn.disabled = false;
+  if (data.error) { box.innerHTML = `<div class="muted">${data.error}</div>`; return; }
+  const srcs = (data.sources || []).map(
+    s => `<span class="src">${s.path}:${s.start_line}-${s.end_line}</span>`
+  ).join("");
+  box.innerHTML = `<div class="answer">${escapeHtml(data.answer)}</div>
+                   <div style="margin-top:8px">${srcs}</div>`;
+}
+
+async function syncPRs() {
+  if (!repoId) { alert("Load a repo first."); return; }
+  const list = document.getElementById("prList");
+  list.innerHTML = '<div class="muted">Syncing...</div>';
+  const data = await api(`/api/agent/repos/${repoId}/prs/sync/`, "POST", {});
+  if (data.error) { list.innerHTML = `<div class="muted">${data.error}</div>`; return; }
+  const prs = await api(`/api/agent/repos/${repoId}/prs/`, "GET");
+  if (!prs.length) { list.innerHTML = '<div class="muted">No open PRs.</div>'; return; }
+  list.innerHTML = prs.map(p => `
+    <div class="pr">
+      <div class="pr-title">#${p.number} ${escapeHtml(p.title)}</div>
+      <div class="muted">by ${escapeHtml(p.author)}</div>
+      <button class="ghost" style="margin-top:6px" onclick="summarize(${p.id})">Summarize</button>
+      <div class="summary" id="sum-${p.id}" style="display:none"></div>
+    </div>`).join("");
+}
+
+async function summarize(prId) {
+  const box = document.getElementById(`sum-${prId}`);
+  box.style.display = "block";
+  box.textContent = "Summarizing...";
+  const data = await api(`/api/agent/prs/${prId}/summarize/`, "POST", {});
+  box.textContent = data.error ? data.error : data.summary;
+}
+
+function escapeHtml(s) {
+  return (s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+</script>
+</body>
+</html>

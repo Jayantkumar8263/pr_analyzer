@@ -1,8 +1,10 @@
 from django.urls import path
 from .views import (RepoIngestView, RepoDetailView, RepoAskView,
-                    PRSyncView, PRListView, PRSummarizeView, GitHubReposView)
+                    PRSyncView, PRListView, PRSummarizeView,
+                    GitHubReposView, ui)
 
 urlpatterns = [
+    path("", ui),
     path("repos/", RepoIngestView.as_view()),
     path("repos/<int:pk>/", RepoDetailView.as_view()),
     path("repos/<int:pk>/ask/", RepoAskView.as_view()),

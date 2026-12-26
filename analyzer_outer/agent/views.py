@@ -1,7 +1,7 @@
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
-
+from django.shortcuts import render
 from .models import Repo, CodeChunk
 from .services.github_fetch import parse_repo_url, download_repo_files
 from .services.chunker import chunk_file
@@ -156,3 +156,6 @@ class GitHubReposView(APIView):
             }
             for r in repos
         ])
+        
+def ui(request):
+    return render(request, "agent/index.html")
