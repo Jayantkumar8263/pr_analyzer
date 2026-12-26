@@ -27,8 +27,29 @@ class CodeChunk(models.Model):
     start_line = models.IntegerField()
     end_line = models.IntegerField()
     content = models.TextField()
+    symbol = models.CharField(max_length= 300, blank= True, default="")
+    embedding = models.JSONField(null=True)
     
     def __str__(self):
         return f"{self.path}:{self.straight_line}-{self.end_line}"
     
-    
+
+class PullRequest(models.Model):
+    repo = models.ForeignKey(Repo, on_delete=models.CASCADE, related_name="agent_prs")
+    number = models.IntegerField()
+    title = models.CharField(max_length=500)
+    author = models.CharField(max_length=100, blank=True)
+    body = models.TextField(blank=True)
+    html_url = models.URLField(blank=True)
+    state = models.CharField(max_length=10, default="open")
+    changed_files = models.IntegerField(default=0)
+    additions = models.IntegerField(default=0)
+    deletions = models.IntegerField(default=0)
+    summary = models.TextField(blank=True)
+    summarized_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["repo", "number"], name="uniq_repo_pr")]
+
+    def __str__(self):
+        return f"{self.repo} #{self.number}"
