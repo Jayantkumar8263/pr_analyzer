@@ -22,7 +22,7 @@ class RepoIngestView(APIView):
             return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
         repo = Repo.objects.filter(owner=owner, name=name).order_by("-id").first()
-        if repo and repo.status == Repo.Status.READY:
+        if repo and repo.status == Repo.Status.Ready:
             return Response({"id": repo.id, "status": repo.status, "files": repo.file_count,
                              "chunks": repo.chunk_count, "error": repo.error, "cached": True})
         if repo is None:
@@ -47,9 +47,9 @@ class RepoIngestView(APIView):
 
             CodeChunk.objects.bulk_create(chunks, batch_size=500)
             repo.file_count, repo.chunk_count = len(files), len(chunks)
-            repo.status = Repo.Status.READY
+            repo.status = Repo.Status.Ready
         except Exception as e:
-            repo.status = Repo.Status.FAILED
+            repo.status = Repo.Status.Failed
             repo.error = str(e)
         repo.save()
 

@@ -1,7 +1,9 @@
 import requests
 from django.conf import settings
 from sentence_transformers import SentenceTransformer
-
+import time
+import requests
+from django.conf import settings
 
 _model = None
 
@@ -13,14 +15,26 @@ def _get_model():
     return _model
 
 
-def embed_texts(texts: list[str]) -> list[list[float]]:
-    model = _get_model()
-    return model.encode(
-        texts,
-        normalize_embeddings=True,
-        batch_size=32,
-        show_progress_bar=False,
-    ).tolist()
+def embed_texts(texts, model="gemini-embedding-001", batch_size=100):
+    key = settings.GEMINI_API_KEY
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:batchEmbedContents"
+    out = []
+    for i in range(0, len(texts), batch_size):
+        batch = texts[i:i + batch_size]
+        body = {"requests": [
+            {"model": f"models/{model}",
+             "content": {"parts": [{"text": t[:8000]}]}}
+            for t in batch
+        ]}
+        for attempt in range(5):
+            r = requests.post(url, params={"key": key}, json=body, timeout=120)
+            if r.status_code == 429:
+                time.sleep(2 * (attempt + 1))
+                continue
+            r.raise_for_status()
+            break
+        out.extend([e["values"] for e in r.json()["embeddings"]])
+    return out
 
 
 import time
