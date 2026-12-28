@@ -76,9 +76,13 @@ def chunk_python(path, text):
     out, pending = [], []
 
     def flush():
-        if pending:
-            out.extend(_emit(path, lines, pending[0][0], pending[-1][1], "<module>"))
-            pending.clear()
+        if not pending:
+            return
+        s, e = pending[0][0], pending[-1][1]
+        body = "\n".join(lines[s:e + 1]).strip()
+        pending.clear()
+        if len(body.split("\n")) >= 2:
+            out.extend(_emit(path, lines, s, e, "<module>"))
 
     for node in root.children:
         inner = _unwrap(node)

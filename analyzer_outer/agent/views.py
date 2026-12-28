@@ -21,26 +21,40 @@ class RepoIngestView(APIView):
         except ValueError as e:
             return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
-        repo = Repo.objects.create(url=url, owner=owner, name=name)
+        repo = Repo.objects.filter(owner=owner, name=name).order_by("-id").first()
+        if repo and repo.status == Repo.Status.READY:
+            return Response({"id": repo.id, "status": repo.status, "files": repo.file_count,
+                             "chunks": repo.chunk_count, "error": repo.error, "cached": True})
+        if repo is None:
+            repo = Repo.objects.create(url=url, owner=owner, name=name)
+
+        repo.url = url
+        repo.status = Repo.Status.PENDING
+        repo.error = ""
+        repo.save()
+        repo.chunks.all().delete()
+
         try:
             files = download_repo_files(owner, name)
             chunks = []
             for path, text in files:
                 for c in chunk_file(path, text):
                     chunks.append(CodeChunk(repo=repo, **c))
+
             vectors = embed_texts([c.content for c in chunks])
             for c, v in zip(chunks, vectors):
                 c.embedding = v
-                
+
             CodeChunk.objects.bulk_create(chunks, batch_size=500)
             repo.file_count, repo.chunk_count = len(files), len(chunks)
-            repo.status = Repo.Status.Ready
+            repo.status = Repo.Status.READY
         except Exception as e:
-            repo.status = Repo.Status.Failed
+            repo.status = Repo.Status.FAILED
             repo.error = str(e)
         repo.save()
+
         return Response({"id": repo.id, "status": repo.status, "files": repo.file_count,
-                         "chunks": repo.chunk_count, "error": repo.error})
+                         "chunks": repo.chunk_count, "error": repo.error, "cached": False})
 
 
 class RepoDetailView(APIView):
